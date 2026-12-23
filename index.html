@@ -2,6 +2,20 @@
 <html lang="en">
   <head><link rel="icon" href="data:,">
     <style>
+      /* Keep the active canvas, HUD and level-up transitions on independent
+         layers. Repainting them together delayed Safari's first frames after
+         a choice. Avoid paint containment, which would clip focus outlines. */
+      #arena-art,
+      [data-testid="draft-workshop-layer"],
+      [data-testid="run-hud-readouts"],
+      [data-testid="run-stat-receipt"] {
+        transform: translateZ(0);
+      }
+      /* An emblem-free reward heading stacks the title under the level.
+         CSS flex:0 gives it a zero height where native uses the text height. */
+      [data-testid="run-choice-popup"] [role="heading"]:first-child {
+        flex-basis: auto;
+      }
       /* Inset alone leaves a video at its intrinsic pixel dimensions. */
       [data-testid="story-film-viewport"] video {
         width: 100%;
@@ -39,10 +53,44 @@
     <!-- The root element for your Expo app. -->
     <div id="root">
       <div style="margin:auto;text-align:center;font:600 18px system-ui;color:#312856">
-        <p id="load-status">Loading Toybox Survival…</p>
-        <a href="./" style="color:inherit;font-size:14px">Reload</a>
+        <p id="load-status" role="status">Loading Toybox Survival…</p>
+        <a href="" style="color:inherit;font-size:14px">Reload</a>
       </div>
     </div>
-  <script src="/toybox-survival/_expo/static/js/web/index-fb80b41f947783d6d014ff3de599b3f0.js" defer></script>
+    <script>// Inlined in the exported HTML so even a failed app script can recover.
+// CanvasKit caches its first initialization promise, including a rejection.
+// A new document retries both downloads with a fresh module context.
+(() => {
+  const key = 'toybox:startup-retry:' + location.pathname;
+  const status = document.getElementById('load-status');
+  let retry = false;
+  try {
+    retry = !sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+  } catch {
+    // A browser that blocks session storage still has the manual Reload link.
+  }
+  function failed() {
+    if (!status.isConnected) return;
+    if (retry) {
+      retry = false;
+      try {
+        sessionStorage.setItem(key, '1');
+        status.textContent = 'Reconnecting to Toybox Survival…';
+        setTimeout(() => location.reload(), 900);
+        return;
+      } catch {
+        // Never start a reload loop if the attempt cannot be recorded.
+      }
+    }
+    status.textContent = 'Couldn’t load Toybox Survival. Check your connection and reload.';
+  }
+  window.addEventListener('toybox-load-error', failed, { once: true });
+  window.addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement && event.target.src) failed();
+  }, true);
+})();
+</script>
+  <script src="/toybox-survival/_expo/static/js/web/index-d4792a356f7d0982e53a9a584e6d4ea1.js" defer></script>
 </body>
 </html>
